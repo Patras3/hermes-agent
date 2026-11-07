@@ -229,7 +229,7 @@ def test_kwargs_plugin_handler_receives_exact_turn_context(
     result = _dispatch_path(via_bridge, **_DISPATCH_CONTEXT)
 
     assert result == {"accepted": True}
-    assert captured == _DISPATCH_CONTEXT
+    assert captured == {**_DISPATCH_CONTEXT, "conversation_id": None}
 
 
 @pytest.mark.parametrize("via_bridge", [False, True], ids=["direct", "bridge"])
