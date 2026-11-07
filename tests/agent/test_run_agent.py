@@ -1940,6 +1940,7 @@ class TestConcurrentToolExecution:
                 tool_call_id=None,
                 session_id=agent.session_id,
                 gateway_session_key="voice:android-patryk",
+                conversation_id=agent.session_id,
                 turn_id="",
                 api_request_id="",
                 enabled_tools=list(agent.valid_tool_names),
