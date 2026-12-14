@@ -209,6 +209,59 @@ class TestListChannels:
 # ---------------------------------------------------------------------------
 
 class TestCreateChannel:
+    @pytest.mark.parametrize("guild_id", [
+        "123/roles/1?ignored=", "123?audit=off", "１２３", "123\n",
+    ])
+    @patch("tools.discord_tool._discord_request")
+    def test_invalid_guild_id_never_posts(self, mock_req, monkeypatch, guild_id):
+        monkeypatch.setenv("DISCORD_BOT_TOKEN", "test-token")
+        result = json.loads(discord_admin_handler(
+            action="create_channel", guild_id=guild_id, name="infra",
+        ))
+        assert "Invalid Discord guild_id" in result["error"]
+        mock_req.assert_not_called()
+
+    @pytest.mark.parametrize("parent_id", [
+        "no-snowflake", "10/../11", "10?overwrite=1", "１０", "10\n",
+    ])
+    @patch("tools.discord_tool._discord_request")
+    def test_invalid_parent_id_never_posts(self, mock_req, monkeypatch, parent_id):
+        monkeypatch.setenv("DISCORD_BOT_TOKEN", "test-token")
+        result = json.loads(discord_admin_handler(
+            action="create_channel", guild_id="111", name="infra", parent_id=parent_id,
+        ))
+        assert "Invalid Discord parent_id" in result["error"]
+        mock_req.assert_not_called()
+
+    @pytest.mark.parametrize("parameter, invalid", [
+        ("position", -1), ("position", True), ("position", 2.5),
+        ("rate_limit_per_user", -1), ("rate_limit_per_user", 21601),
+        ("rate_limit_per_user", True), ("rate_limit_per_user", 1.5),
+    ])
+    @patch("tools.discord_tool._discord_request")
+    def test_invalid_numeric_options_never_post(self, mock_req, monkeypatch, parameter, invalid):
+        monkeypatch.setenv("DISCORD_BOT_TOKEN", "test-token")
+        result = json.loads(discord_admin_handler(
+            action="create_channel", guild_id="111", name="infra", **{parameter: invalid},
+        ))
+        assert parameter in result["error"]
+        mock_req.assert_not_called()
+
+    @patch("tools.discord_tool._discord_request")
+    def test_slowmode_upper_bound_and_zero_position(self, mock_req, monkeypatch):
+        monkeypatch.setenv("DISCORD_BOT_TOKEN", "test-token")
+        mock_req.return_value = {"id": "22", "name": "infra", "type": 0}
+        result = json.loads(discord_admin_handler(
+            action="create_channel", guild_id="111", name="infra", parent_id="10",
+            position=0, rate_limit_per_user=21600,
+        ))
+        assert result["success"] is True
+        mock_req.assert_called_once_with(
+            "POST", "/guilds/111/channels", "test-token",
+            body={"name": "infra", "type": 0, "parent_id": "10", "position": 0,
+                  "rate_limit_per_user": 21600},
+        )
+
     @patch("tools.discord_tool._discord_request")
     def test_create_text_channel_with_parent_and_topic(self, mock_req, monkeypatch):
         monkeypatch.setenv("DISCORD_BOT_TOKEN", "test-token")

@@ -351,18 +351,29 @@ def _create_channel(
     **_kwargs: Any,
 ) -> str:
     """Create a guild channel or category."""
+    _validate_snowflake(guild_id, "guild_id")
+    if parent_id not in (None, ""):
+        _validate_snowflake(parent_id, "parent_id")
+    # Discord's Create Guild Channel endpoint accepts a nonnegative position
+    # and slowmode in 0..21600 seconds. Reject lossy int() coercions before POST.
+    if position not in (None, "") and (
+        type(position) is not int or position < 0
+    ):
+        raise ValueError("Invalid Discord position: expected a nonnegative integer")
+    if type(rate_limit_per_user) is not int or not 0 <= rate_limit_per_user <= 21600:
+        raise ValueError("Invalid Discord rate_limit_per_user: expected an integer from 0 to 21600")
     type_id = _channel_type_id(channel_type)
     body: dict[str, Any] = {"name": name, "type": type_id}
-    if parent_id:
+    if parent_id not in (None, ""):
         body["parent_id"] = parent_id
     if topic and type_id in {0, 5, 15, 16}:
         body["topic"] = topic
     if position not in (None, ""):
-        body["position"] = int(position)
+        body["position"] = position
     if nsfw:
         body["nsfw"] = True
     if rate_limit_per_user:
-        body["rate_limit_per_user"] = int(rate_limit_per_user)
+        body["rate_limit_per_user"] = rate_limit_per_user
 
     channel = _discord_request("POST", f"/guilds/{guild_id}/channels", token, body=body)
     resolved_type = int(channel.get("type", type_id))
